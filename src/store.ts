@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { execFile } from "node:child_process";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
 import { dirname, join, resolve } from "node:path";
 import { promisify } from "node:util";
 import type { CheckpointMeta, DiffEntry, LedgerState, PromiseRow, Proof } from "./types.js";
@@ -51,6 +52,8 @@ function ensureDir(p: string) {
 }
 
 export function loadState(): LedgerState {
+  const fromDb = loadSqlite();
+  if (fromDb) return fromDb;
   const p = statePath();
   if (!existsSync(p)) return emptyState();
   try {
@@ -68,9 +71,48 @@ export function loadState(): LedgerState {
   }
 }
 
+function dbPath(): string {
+  return join(dataDir(), "verbatim.db");
+}
+
+function saveSqlite(state: LedgerState) {
+  try {
+    ensureDir(dataDir());
+    const db = new DatabaseSync(dbPath());
+    db.exec("CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL)");
+    db.prepare("INSERT OR REPLACE INTO kv(k, v) VALUES (?, ?)").run("ledger", JSON.stringify(state));
+    db.close();
+  } catch (err) {
+    // JSON file remains the portable fallback (e.g. some serverless runtimes).
+    console.warn("sqlite save skipped:", err instanceof Error ? err.message : err);
+  }
+}
+
+function loadSqlite(): LedgerState | null {
+  try {
+    if (!existsSync(dbPath())) return null;
+    const db = new DatabaseSync(dbPath(), { readOnly: true });
+    const row = db.prepare("SELECT v FROM kv WHERE k = ?").get("ledger") as { v?: string } | undefined;
+    db.close();
+    if (!row?.v) return null;
+    const raw = JSON.parse(row.v) as LedgerState;
+    return {
+      ...emptyState(),
+      ...raw,
+      promises: raw.promises || [],
+      checkpoints: raw.checkpoints || [],
+      snapshots: raw.snapshots || {},
+      nextCheckpoint: raw.nextCheckpoint || 1,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export function saveState(state: LedgerState) {
   ensureDir(dirname(statePath()));
   writeFileSync(statePath(), JSON.stringify(state, null, 2));
+  saveSqlite(state);
 }
 
 export function resetState(): LedgerState {
@@ -78,17 +120,41 @@ export function resetState(): LedgerState {
   if (existsSync(join(dir, "checkpoints"))) {
     rmSync(join(dir, "checkpoints"), { recursive: true, force: true });
   }
+  if (existsSync(join(dir, "ledger.json"))) rmSync(join(dir, "ledger.json"), { force: true });
+  if (existsSync(join(dir, "verbatim.db"))) rmSync(join(dir, "verbatim.db"), { force: true });
   const state = emptyState();
   saveState(state);
   return state;
 }
 
+async function tryCmd(command: string, args: string[]): Promise<boolean> {
+  try {
+    await execFileAsync(command, args, { timeout: 20_000 });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 async function trySpriteCheckpoint(comment: string): Promise<boolean> {
   if (!onSprite()) return false;
+  if (await tryCmd("sprite-env", ["checkpoints", "create", "--comment", comment])) return true;
+  if (await tryCmd("sprite", ["checkpoint", "create", "--comment", comment])) return true;
   try {
-    await execFileAsync("sprite", ["checkpoint", "create", "--comment", comment], {
-      timeout: 20_000,
-    });
+    const sock = "/.sprite/api.sock";
+    if (!existsSync(sock)) return false;
+    await execFileAsync(
+      "curl",
+      [
+        "--unix-socket", sock,
+        "-sS",
+        "-X", "POST",
+        "-H", "Content-Type: application/json",
+        "-d", JSON.stringify({ comment }),
+        "http://sprite/v1/checkpoint",
+      ],
+      { timeout: 20_000 },
+    );
     return true;
   } catch {
     return false;
@@ -133,11 +199,20 @@ function readSnapshot(id: string, current?: LedgerState): LedgerState | null {
     mount ? join(mount, id, statePath()) : "",
     mount ? join(mount, id, relative) : "",
     mount ? join(mount, id, "data", "ledger.json") : "",
+    mount ? join(mount, id, dbPath()) : "",
+    mount ? join(mount, id, "data", "verbatim.db") : "",
     join(snapDir(id), "ledger.json"),
   ].filter(Boolean);
   for (const p of candidates) {
     if (existsSync(p)) {
       try {
+        if (p.endsWith(".db")) {
+          const db = new DatabaseSync(p, { readOnly: true });
+          const row = db.prepare("SELECT v FROM kv WHERE k = ?").get("ledger") as { v?: string } | undefined;
+          db.close();
+          if (row?.v) return JSON.parse(row.v) as LedgerState;
+          continue;
+        }
         return JSON.parse(readFileSync(p, "utf8")) as LedgerState;
       } catch {
         continue;
