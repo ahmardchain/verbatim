@@ -288,7 +288,7 @@ function renderProof(proof, briefing) {
     (proof.checkpointCount != null ? ", checkpoint had " + proof.checkpointCount : "") + ".</div>" +
     brief +
     "<h2>Diff</h2>" + diffBlock +
-    "<h2>Sprite checkpoints</h2>" + (platform ? "<table><thead><tr><th>ID</th><th>Comment</th><th>Created</th></tr></thead><tbody>" + platform + "</tbody></table>" : "<p class=\"empty\">Not running on a Sprite, or the checkpoint CLI is unavailable.</p>") + "<h2>Ledger checkpoints</h2><table><thead><tr><th>ID</th><th>Comment</th><th>Hash</th><th>Backend</th></tr></thead><tbody>" + cps + "</tbody></table>" +
+    "<h2>Sprite checkpoints</h2>" + (platform ? "<table><thead><tr><th>ID</th><th>Comment</th><th>Created</th></tr></thead><tbody>" + platform + "</tbody></table>" : '<p class="empty">Not running on a Sprite, or the checkpoint CLI is unavailable.</p>') + "<h2>Ledger checkpoints</h2><table><thead><tr><th>ID</th><th>Comment</th><th>Hash</th><th>Backend</th></tr></thead><tbody>" + cps + "</tbody></table>" +
     "<h2>Environment (names only)</h2><table><thead><tr><th>Name</th><th>Present</th></tr></thead><tbody>" + envRows + "</tbody></table>";
 }
 
