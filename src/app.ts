@@ -200,19 +200,23 @@ app.post("/api/restore", async (c) => {
   if (!id) return c.json({ error: "There is no checkpoint to restore." }, 400);
   const next = restore(state, id);
   c.set("ledger", next);
+  const proof = buildProof(next, id);
+  proof.spriteCheckpoints = await listSpriteCheckpoints();
   return c.json({
     restored: id,
     state: next,
-    proof: buildProof(next, id),
+    proof,
   });
 });
 
 app.post("/api/briefing", async (c) => {
   const state = await sendBriefing(c.get("ledger"));
   c.set("ledger", state);
+  const proof = buildProof(state);
+  proof.spriteCheckpoints = await listSpriteCheckpoints();
   return c.json({
     state,
-    proof: buildProof(state),
+    proof,
     preview: state.lastBriefing?.preview || formatBriefing(state.promises.filter((p) => p.status === "open")),
   });
 });
