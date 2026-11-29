@@ -64,7 +64,7 @@ export async function sendBriefing(state: LedgerState): Promise<LedgerState> {
     };
     return state;
   }
-  const url = `${mailBase()}/v0/inboxes/${encodeURIComponent(inboxId())}/messages`;
+  const url = `${mailBase()}/v0/inboxes/${encodeURIComponent(inboxId())}/messages/send`;
   try {
     const res = await fetch(url, {
       method: "POST",
@@ -113,7 +113,7 @@ export type InboundMessage = { id: string; subject: string; text: string; from: 
 
 export async function listNewMessages(): Promise<InboundMessage[]> {
   if (!mailConfigured()) return [];
-  const url = `${mailBase()}/v0/inboxes/${encodeURIComponent(inboxId())}/messages`;
+  const url = `${mailBase()}/v0/inboxes/${encodeURIComponent(inboxId())}/messages/send`;
   const res = await fetch(url, { headers: headers() });
   if (!res.ok) return [];
   const json = (await res.json()) as {

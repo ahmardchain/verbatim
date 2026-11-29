@@ -14,6 +14,7 @@ import {
   restore,
   saveState,
   serializeState,
+  listSpriteCheckpoints,
 } from "./store.js";
 import type { LedgerState } from "./types.js";
 
@@ -58,10 +59,12 @@ app.get("/health", (c) => c.json({ ok: true, name: "verbatim" }));
 
 app.get("/api/state", (c) => c.json(c.get("ledger")));
 
-app.get("/api/proof", (c) => {
+app.get("/api/proof", async (c) => {
   const state = c.get("ledger");
   const id = c.req.query("id") || lastCheckpoint(state)?.id || null;
-  return c.json({ state, proof: buildProof(state, id) });
+  const proof = buildProof(state, id);
+  proof.spriteCheckpoints = await listSpriteCheckpoints();
+  return c.json({ state, proof });
 });
 
 async function ingestText(state: LedgerState, text: string, comment: string) {
@@ -180,11 +183,13 @@ app.post("/api/demo", async (c) => {
   log.push("Open /proof to see the diff, then restore.");
   c.set("ledger", state);
 
+  const proof = buildProof(state);
+  proof.spriteCheckpoints = await listSpriteCheckpoints();
   return c.json({
     log,
     state,
     removed,
-    proof: buildProof(state),
+    proof,
   });
 });
 

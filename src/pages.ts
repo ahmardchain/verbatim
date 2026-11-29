@@ -255,6 +255,9 @@ function renderProof(proof, briefing) {
   const envRows = proof.env.map((e) =>
     '<tr><td class="mono">' + escapeHtml(e.name) + '</td><td>' + (e.set ? "set" : "not set") + "</td></tr>"
   ).join("");
+  const platform = (proof.spriteCheckpoints || []).map((c) =>
+    '<tr><td class="mono">' + escapeHtml(c.id) + '</td><td>' + escapeHtml(c.comment || "") + '</td><td>' + escapeHtml(c.createdAt || "") + "</td></tr>"
+  ).join("");
   const cps = (proof.checkpoints || []).map((c) =>
     '<tr><td class="mono">' + escapeHtml(c.id) + '</td><td>' + escapeHtml(c.comment) + '</td><td class="mono">' + escapeHtml(c.hash) + '</td><td>' + escapeHtml(c.backend) + "</td></tr>"
   ).join("") || '<tr><td colspan="4" class="empty">No checkpoints yet.</td></tr>';
@@ -285,7 +288,7 @@ function renderProof(proof, briefing) {
     (proof.checkpointCount != null ? ", checkpoint had " + proof.checkpointCount : "") + ".</div>" +
     brief +
     "<h2>Diff</h2>" + diffBlock +
-    "<h2>Checkpoints</h2><table><thead><tr><th>ID</th><th>Comment</th><th>Hash</th><th>Backend</th></tr></thead><tbody>" + cps + "</tbody></table>" +
+    "<h2>Sprite checkpoints</h2>" + (platform ? "<table><thead><tr><th>ID</th><th>Comment</th><th>Created</th></tr></thead><tbody>" + platform + "</tbody></table>" : "<p class=\"empty\">Not running on a Sprite, or the checkpoint CLI is unavailable.</p>") + "<h2>Ledger checkpoints</h2><table><thead><tr><th>ID</th><th>Comment</th><th>Hash</th><th>Backend</th></tr></thead><tbody>" + cps + "</tbody></table>" +
     "<h2>Environment (names only)</h2><table><thead><tr><th>Name</th><th>Present</th></tr></thead><tbody>" + envRows + "</tbody></table>";
 }
 

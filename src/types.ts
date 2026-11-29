@@ -68,6 +68,7 @@ export type Proof = {
   entries: DiffEntry[];
   currentCount: number;
   checkpointCount: number | null;
+  spriteCheckpoints: { id: string; comment?: string; createdAt?: string }[];
 };
 
 export const emptyState = (): LedgerState => ({

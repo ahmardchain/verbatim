@@ -15,11 +15,11 @@ Semantic memory is mutable. A Sprite checkpoint is not. After each honest write,
 1. **Ingest.** Forward a meeting recap to `verbatim@agentmail.to`, or paste it on the docket.
 2. **Extract.** An LLM (OpenRouter, or Ollama Cloud when configured) pulls out who, what, and the due date. Two fixed demo recaps also parse with a deterministic fallback, so the judge path never depends on a model.
 3. **Record.** Promises live in a JSON ledger on the Sprite disk. A named checkpoint is taken after every successful write.
-4. **Proof.** `/proof` shows the diff, environment *names* only (no values), and a restore button. A briefing of open promises can be emailed through AgentMail.
+4. **Proof.** `/proof` shows the diff, the Sprite checkpoint list, environment *names* only (no values), and a restore button. A briefing of open promises is emailed through the AgentMail Sprites connector, so the mail key never enters the Sprite.
 
 ## For judges
 
-Live demo (Vercel fallback, until it is deployed to a Sprite): https://verbatim-six-kappa.vercel.app — no account, no wallet, about one minute.
+Live demo, running on a Fly.io Sprite: https://verbatim-b66h5.sprites.app — no account, no wallet, about one minute. Vercel backup (local snapshots, not Sprite checkpoints): https://verbatim-six-kappa.vercel.app
 
 1. Open the site and click **Run the demo**.
 2. Recap 1 writes “Jordan promised to ship the README by 27 November 2026.” Recap 2 moves that date to 30 November. A bad extract then deletes the row *without* a checkpoint.
@@ -49,8 +49,8 @@ TypeScript · Hono · Fly.io Sprites checkpoints · AgentMail (Sprites connector
 
 ## Limitations
 
-- Native `sprite checkpoint` / `/.sprite/checkpoints` only exist when the process runs on a Sprite. Off-Sprite deploys take the same ledger snapshots to `data/checkpoints` so the demo path still diffs and restores. This fallback is clearly labelled on `/proof`.
-- One-click restore rewinds the ledger from the checkpoint snapshot. It does not run a full `sprite restore`, which would restart the environment mid-request. A full VM restore remains available at the CLI.
+- On the Sprite, each honest write calls `sprite-env checkpoints create`. `/proof` lists those real Sprite checkpoint IDs and comments. The one-click restore rewinds the ledger to the snapshot taken at that checkpoint; it does not run a full `sprite restore`, which would restart the environment mid-request. A full VM restore remains available at the CLI (`sprite restore v6`).
+- The documented browse mount at `/.sprite/checkpoints` is empty on this Sprite, so the ledger diff uses the snapshot written at the same moment as the Sprite checkpoint (the IDs match). Off-Sprite deploys (including the Vercel backup) use local snapshots only, and `/proof` labels that clearly.
 - Checkpoints capture disk, not messages already sent. Restoring the ledger does not unsend a briefing.
 - Pulling mail and sending a briefing need an AgentMail connector (on a Sprite) or `AGENTMAIL_API_KEY` (elsewhere). Without them, paste-ingest and the briefing preview still work.
 - This is a personal docket, not a legal instrument.

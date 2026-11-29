@@ -44,19 +44,35 @@ sprite use "$SPRITE_NAME"
 sprite config update --url-auth public -s "$SPRITE_NAME" || sprite url update --auth public -s "$SPRITE_NAME"
 
 REMOTE="/home/sprite/verbatim"
-sprite exec -s "$SPRITE_NAME" -- mkdir -p "$REMOTE"
+sprite exec --no-stdin -s "$SPRITE_NAME" -- mkdir -p "$REMOTE/src" "$REMOTE/data"
 # Copy sources, not secrets or local data.
-sprite file push -s "$SPRITE_NAME" "$ROOT/package.json" "$REMOTE/package.json"
-sprite file push -s "$SPRITE_NAME" "$ROOT/package-lock.json" "$REMOTE/package-lock.json"
-sprite file push -s "$SPRITE_NAME" "$ROOT/tsconfig.json" "$REMOTE/tsconfig.json"
-for f in "$ROOT"/src/*.ts; do
-  sprite file push -s "$SPRITE_NAME" "$f" "$REMOTE/src/$(basename "$f")"
-done
+sprite file push -s "$SPRITE_NAME" -p "$ROOT/package.json" "$REMOTE/package.json"
+sprite file push -s "$SPRITE_NAME" -p "$ROOT/package-lock.json" "$REMOTE/package-lock.json"
+sprite file push -s "$SPRITE_NAME" -p "$ROOT/tsconfig.json" "$REMOTE/tsconfig.json"
+sprite file push -s "$SPRITE_NAME" -r -p "$ROOT/src" "$REMOTE/src"
 
-sprite exec -s "$SPRITE_NAME" -- bash -lc "cd $REMOTE && npm ci --omit=dev=false"
+sprite exec --no-stdin -s "$SPRITE_NAME" -- bash -lc "cd $REMOTE && npm ci --omit=dev=false"
 
 # Service so the app comes back after a cold wake. Listen on 8080.
-sprite exec -s "$SPRITE_NAME" -- bash -lc "cd $REMOTE && (sprite-env services delete web >/dev/null 2>&1 || true) && sprite-env services create web --cmd npx --args \"tsx,src/server.ts\" --dir $REMOTE --env \"PORT=8080,HOST=0.0.0.0,DATA_DIR=$REMOTE/data\" --http-port 8080 --duration 15s"
+# Optional: SPRITES_GATEWAY, AGENTMAIL_INBOX, BRIEFING_TO (no provider keys).
+ENV_VARS="PORT=8080,HOST=0.0.0.0,DATA_DIR=$REMOTE/data"
+if [ -n "${SPRITES_GATEWAY:-}" ]; then
+  ENV_VARS="$ENV_VARS,SPRITES_GATEWAY=$SPRITES_GATEWAY"
+fi
+if [ -n "${AGENTMAIL_INBOX:-}" ]; then
+  ENV_VARS="$ENV_VARS,AGENTMAIL_INBOX=$AGENTMAIL_INBOX"
+fi
+if [ -n "${BRIEFING_TO:-}" ]; then
+  ENV_VARS="$ENV_VARS,BRIEFING_TO=$BRIEFING_TO"
+fi
+sprite exec --no-stdin -s "$SPRITE_NAME" -- bash -lc "sprite-env services delete web >/dev/null 2>&1 || true"
+sprite exec --no-stdin -s "$SPRITE_NAME" -- sprite-env services create web \
+  --cmd "$REMOTE/node_modules/.bin/tsx" \
+  --args src/server.ts \
+  --dir "$REMOTE" \
+  --env "$ENV_VARS" \
+  --http-port 8080 \
+  --duration 15s
 
 sprite info -s "$SPRITE_NAME"
 echo "Deployed. Open the Sprite URL, click Run the demo, then Restore."

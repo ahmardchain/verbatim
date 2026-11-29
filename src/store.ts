@@ -127,37 +127,52 @@ export function resetState(): LedgerState {
   return state;
 }
 
-async function tryCmd(command: string, args: string[]): Promise<boolean> {
+function parseCheckpointId(text: string): string | null {
+  const jsonId = text.match(/"data"\s*:\s*"\s*ID:\s*(v\d+)"/);
+  if (jsonId) return jsonId[1];
+  const line = text.match(/\bID:\s*(v\d+)/);
+  if (line) return line[1];
+  const created = text.match(/Checkpoint\s+(v\d+)\s+created/i);
+  if (created) return created[1];
+  return null;
+}
+
+async function trySpriteCheckpoint(comment: string): Promise<string | null> {
+  if (!onSprite()) return null;
   try {
-    await execFileAsync(command, args, { timeout: 20_000 });
-    return true;
+    const out = await execFileAsync("sprite-env", ["checkpoints", "create", "--comment", comment], {
+      timeout: 20_000,
+    });
+    return parseCheckpointId(`${out.stdout || ""}\n${out.stderr || ""}`);
+  } catch (err) {
+    const e = err as { stdout?: string; stderr?: string };
+    const id = parseCheckpointId(`${e.stdout || ""}\n${e.stderr || ""}`);
+    if (id) return id;
+  }
+  try {
+    const out = await execFileAsync("sprite", ["checkpoint", "create", "--comment", comment], {
+      timeout: 20_000,
+    });
+    return parseCheckpointId(`${out.stdout || ""}\n${out.stderr || ""}`) || "ok";
   } catch {
-    return false;
+    return null;
   }
 }
 
-async function trySpriteCheckpoint(comment: string): Promise<boolean> {
-  if (!onSprite()) return false;
-  if (await tryCmd("sprite-env", ["checkpoints", "create", "--comment", comment])) return true;
-  if (await tryCmd("sprite", ["checkpoint", "create", "--comment", comment])) return true;
+export async function listSpriteCheckpoints(): Promise<{ id: string; comment?: string; createdAt?: string }[]> {
+  if (!onSprite()) return [];
   try {
-    const sock = "/.sprite/api.sock";
-    if (!existsSync(sock)) return false;
-    await execFileAsync(
-      "curl",
-      [
-        "--unix-socket", sock,
-        "-sS",
-        "-X", "POST",
-        "-H", "Content-Type: application/json",
-        "-d", JSON.stringify({ comment }),
-        "http://sprite/v1/checkpoint",
-      ],
-      { timeout: 20_000 },
-    );
-    return true;
+    const out = await execFileAsync("sprite-env", ["checkpoints", "list"], { timeout: 10_000 });
+    const parsed = JSON.parse(String(out.stdout || "[]")) as Array<{
+      id: string;
+      comment?: string;
+      create_time?: string;
+    }>;
+    return parsed
+      .filter((c) => c.id && c.id !== "Current")
+      .map((c) => ({ id: c.id, comment: c.comment, createdAt: c.create_time }));
   } catch {
-    return false;
+    return [];
   }
 }
 
@@ -165,8 +180,9 @@ export async function checkpoint(
   state: LedgerState,
   comment: string,
 ): Promise<CheckpointMeta> {
-  const id = `v${state.nextCheckpoint}`;
-  const backend = (await trySpriteCheckpoint(comment)) ? "sprite" : "local";
+  const spriteId = await trySpriteCheckpoint(comment);
+  const id = spriteId && spriteId !== "ok" ? spriteId : `v${state.nextCheckpoint}`;
+  const backend = spriteId ? "sprite" : "local";
   const meta: CheckpointMeta = {
     id,
     comment,
@@ -316,6 +332,7 @@ export function buildProof(state: LedgerState, compareId?: string | null): Proof
     entries: last ? diffAgainst(state, last) : [],
     currentCount: state.promises.length,
     checkpointCount: snap ? snap.promises.length : null,
+    spriteCheckpoints: [],
   };
 }
 
