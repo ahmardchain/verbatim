@@ -25,7 +25,7 @@ Live demo, running on a Fly.io Sprite: https://verbatim-b66h5.sprites.app — no
 2. Recap 1 writes “Jordan promised to ship the README by 27 November 2026.” Recap 2 moves that date to 30 November. A bad extract then deletes the row *without* a checkpoint.
 3. You land on `/proof`. The diff should show the promise missing against the last checkpoint.
 4. Click **Restore**. The README promise returns with the 30 November date.
-5. Click **Send the briefing**. If AgentMail is configured, the message goes to `ahmardchain@gmail.com`; otherwise the page still shows the exact briefing text and why it was not sent.
+5. Click **Send the briefing**. On the Sprite, the message is sent to `ahmardchain@gmail.com` through the AgentMail connector (no mail key on the box).
 
 ## Setup
 
