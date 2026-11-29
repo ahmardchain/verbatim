@@ -6,6 +6,8 @@ A personal agent that keeps an auditable docket of every promise you made, on a 
 
 Built for [Hacksgiving 2026](https://fly.io/hacksgiving/). It is meant to run on a Sprite and talk to [AgentMail](https://www.agentmail.to) through a [Sprites connector](https://docs.fly.io/sprites/concepts/connectors), so the mail key never enters the box.
 
+[Watch the 60-second demo](docs/demo/verbatim-demo.mp4)
+
 ## The headline finding
 
 Semantic memory is mutable. A Sprite checkpoint is not. After each honest write, Verbatim snapshots the ledger (`sprite checkpoint create`, or a local snapshot that uses the same format when you are not on a Sprite). `/proof` diffs the live ledger against `/.sprite/checkpoints` (or the local copy) without rolling back. One click restores the promise the model just deleted.
@@ -19,12 +21,18 @@ Semantic memory is mutable. A Sprite checkpoint is not. After each honest write,
 
 ## For judges
 
-Live demo, running on a Fly.io Sprite: https://verbatim-b66h5.sprites.app — no account, no wallet, about one minute. Vercel backup (local snapshots, not Sprite checkpoints): https://verbatim-six-kappa.vercel.app
+Live demo, running on a Fly.io Sprite: https://verbatim-b66h5.sprites.app — no account, no wallet, about one minute. [Watch the 60-second demo](docs/demo/verbatim-demo.mp4). Vercel backup (local snapshots, not Sprite checkpoints): https://verbatim-six-kappa.vercel.app
 
 1. Open the site and click **Run the demo**.
 2. Recap 1 writes “Jordan promised to ship the README by 27 November 2026.” Recap 2 moves that date to 30 November. A bad extract then deletes the row *without* a checkpoint.
 3. You land on `/proof`. The diff should show the promise missing against the last checkpoint.
+
+   ![The /proof page after a bad extract: Jordan — ship the README is marked REMOVED against the Sprite checkpoint](docs/screens/verbatim-proof-missing.png)
+
 4. Click **Restore**. The README promise returns with the 30 November date.
+
+   ![The /proof page after restore: the live ledger matches the Sprite checkpoint again](docs/screens/verbatim-proof-restored.png)
+
 5. Click **Send the briefing**. On the Sprite, the message is sent to `ahmardchain@gmail.com` through the AgentMail connector (no mail key on the box).
 
 ## Setup
